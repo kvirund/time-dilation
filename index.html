@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Space-Time Dilation Visualizer</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0a0a1a;
+    color: #e0e0e0;
+    min-height: 100vh;
+    line-height: 1.5;
+  }
+
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  header {
+    text-align: center;
+    padding: 30px 0 20px;
+  }
+
+  header h1 {
+    font-size: 2.2rem;
+    background: linear-gradient(135deg, #4fc3f7, #ab47bc);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 6px;
+  }
+
+  header p {
+    color: #888;
+    font-size: 0.95rem;
+  }
+
+  .panel {
+    background: rgba(18, 18, 42, 0.85);
+    border: 1px solid rgba(79, 195, 247, 0.12);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+
+  .panel h2 {
+    font-size: 1rem;
+    color: #4fc3f7;
+    margin-bottom: 14px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 600;
+  }
+
+  /* Controls */
+  .controls-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    gap: 20px;
+    align-items: end;
+  }
+
+  .control-group label {
+    display: block;
+    font-size: 0.85rem;
+    color: #aaa;
+    margin-bottom: 6px;
+  }
+
+  .control-group select,
+  .control-group input[type="number"] {
+    width: 100%;
+    padding: 10px 12px;
+    background: #1a1a3a;
+    border: 1px solid rgba(79, 195, 247, 0.2);
+    border-radius: 8px;
+    color: #e0e0e0;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .control-group select:focus,
+  .control-group input[type="number"]:focus {
+    border-color: #4fc3f7;
+  }
+
+  .control-group select option {
+    background: #1a1a3a;
+  }
+
+  .accel-value {
+    display: inline-block;
+    background: rgba(79, 195, 247, 0.15);
+    color: #4fc3f7;
+    padding: 2px 10px;
+    border-radius: 20px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    margin-left: 6px;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    background: linear-gradient(90deg, #4fc3f7, #ab47bc);
+    border-radius: 3px;
+    outline: none;
+    margin-top: 8px;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    background: #e0e0e0;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(79, 195, 247, 0.5);
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    background: #e0e0e0;
+    border-radius: 50%;
+    cursor: pointer;
+    border: none;
+    box-shadow: 0 0 8px rgba(79, 195, 247, 0.5);
+  }
+
+  #custom-distance-group {
+    display: none;
+  }
+
+  #custom-distance-group.visible {
+    display: block;
+  }
+
+  /* Stats */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+  }
+
+  .stat-card {
+    background: rgba(26, 26, 58, 0.7);
+    border: 1px solid rgba(79, 195, 247, 0.08);
+    border-radius: 10px;
+    padding: 14px 16px;
+    text-align: center;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+
+  .stat-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(79, 195, 247, 0.25);
+  }
+
+  .stat-card .stat-label {
+    font-size: 0.75rem;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+  }
+
+  .stat-card .stat-value {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #4fc3f7;
+    transition: color 0.3s;
+  }
+
+  .stat-card .stat-sub {
+    font-size: 0.75rem;
+    color: #666;
+    margin-top: 4px;
+  }
+
+  .stat-card.purple .stat-value {
+    color: #ab47bc;
+  }
+
+  .stat-card.green .stat-value {
+    color: #66bb6a;
+  }
+
+  .stat-card.orange .stat-value {
+    color: #ffa726;
+  }
+
+  /* Charts */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  .chart-wrapper {
+    background: rgba(18, 18, 42, 0.85);
+    border: 1px solid rgba(79, 195, 247, 0.12);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .chart-wrapper h3 {
+    font-size: 0.85rem;
+    color: #aaa;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .chart-wrapper canvas {
+    width: 100% !important;
+    height: 280px !important;
+  }
+
+  /* Journey narrative */
+  .narrative {
+    background: linear-gradient(135deg, rgba(79, 195, 247, 0.08), rgba(171, 71, 188, 0.08));
+    border: 1px solid rgba(79, 195, 247, 0.15);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    font-size: 0.95rem;
+    line-height: 1.7;
+    color: #ccc;
+  }
+
+  .narrative strong {
+    color: #4fc3f7;
+  }
+
+  .narrative em {
+    color: #ab47bc;
+    font-style: normal;
+    font-weight: 600;
+  }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    padding: 30px 0 20px;
+    color: #555;
+    font-size: 0.8rem;
+  }
+
+  @media (max-width: 900px) {
+    .controls-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (max-width: 768px) {
+    .controls-grid {
+      grid-template-columns: 1fr;
+    }
+    .charts-grid {
+      grid-template-columns: 1fr;
+    }
+    .stats-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    header h1 {
+      font-size: 1.6rem;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Space-Time Dilation Visualizer</h1>
+    <p>See how time bends when you travel through space at relativistic speeds</p>
+  </header>
+
+  <div class="panel">
+    <h2>Mission Parameters</h2>
+    <div class="controls-grid">
+      <div class="control-group">
+        <label for="destination">Destination</label>
+        <select id="destination">
+          <option value="moon">Moon (384,400 km)</option>
+          <option value="mars">Mars &mdash; closest approach (54.6M km)</option>
+          <option value="jupiter">Jupiter (588M km)</option>
+          <option value="pluto">Pluto (5.9B km)</option>
+          <option value="alpha" selected>Alpha Centauri (4.37 ly)</option>
+          <option value="trappist">TRAPPIST-1 (39.6 ly)</option>
+          <option value="center">Galactic Center (26,000 ly)</option>
+          <option value="andromeda">Andromeda Galaxy (2.537M ly)</option>
+          <option value="custom">Custom distance&hellip;</option>
+        </select>
+      </div>
+      <div class="control-group" id="custom-distance-group">
+        <label for="custom-distance">Distance (light-years)</label>
+        <input type="number" id="custom-distance" value="10" min="0.0001" step="any">
+      </div>
+      <div class="control-group">
+        <label>
+          Acceleration <span class="accel-value" id="accel-display">1.0 g</span>
+        </label>
+        <input type="range" id="accel-slider" min="0" max="1000" value="333">
+      </div>
+      <div class="control-group">
+        <label>
+          Coasting <span class="accel-value" id="coast-display">0%</span>
+        </label>
+        <input type="range" id="coast-slider" min="0" max="95" value="0">
+        <div style="font-size:0.7rem;color:#666;margin-top:4px">% of distance at constant velocity</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="narrative" class="narrative"></div>
+
+  <div class="panel">
+    <h2>Journey Statistics</h2>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Peak Velocity</div>
+        <div class="stat-value" id="stat-velocity">&mdash;</div>
+        <div class="stat-sub" id="stat-velocity-sub"></div>
+      </div>
+      <div class="stat-card purple">
+        <div class="stat-label">Earth Time</div>
+        <div class="stat-value" id="stat-earth-time">&mdash;</div>
+        <div class="stat-sub" id="stat-earth-time-sub"></div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-label">Ship Time</div>
+        <div class="stat-value" id="stat-ship-time">&mdash;</div>
+        <div class="stat-sub" id="stat-ship-time-sub"></div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-label">Time Saved</div>
+        <div class="stat-value" id="stat-time-saved">&mdash;</div>
+        <div class="stat-sub" id="stat-time-saved-sub"></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Peak Lorentz Factor</div>
+        <div class="stat-value" id="stat-gamma">&mdash;</div>
+        <div class="stat-sub">time runs this much slower</div>
+      </div>
+      <div class="stat-card purple">
+        <div class="stat-label">Birthdays Missed</div>
+        <div class="stat-value" id="stat-birthdays">&mdash;</div>
+        <div class="stat-sub">aging gap on return</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-label">Peak Kinetic Energy</div>
+        <div class="stat-value" id="stat-energy">&mdash;</div>
+        <div class="stat-sub" id="stat-energy-sub"></div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-label">Fuel (antimatter)</div>
+        <div class="stat-value" id="stat-fuel">&mdash;</div>
+        <div class="stat-sub">for a 1000 kg ship</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Fuel &amp; Energy Calculator</h2>
+    <div class="controls-grid">
+      <div class="control-group">
+        <label for="ship-mass">Ship Mass (dry)</label>
+        <select id="ship-mass">
+          <option value="1000">1 tonne (probe)</option>
+          <option value="10000">10 tonnes (capsule)</option>
+          <option value="100000" selected>100 tonnes (spacecraft)</option>
+          <option value="1000000">1,000 tonnes (starship)</option>
+          <option value="custom-mass">Custom&hellip;</option>
+        </select>
+      </div>
+      <div class="control-group" id="custom-mass-group" style="display:none">
+        <label for="custom-mass">Mass (kg)</label>
+        <input type="number" id="custom-mass" value="100000" min="1" step="any">
+      </div>
+      <div class="control-group">
+        <label for="fuel-type">Fuel Type</label>
+        <select id="fuel-type">
+          <option value="antimatter">Antimatter (E=mc&sup2;)</option>
+          <option value="fusion">Deuterium Fusion (0.4% mc&sup2;)</option>
+          <option value="fission">Uranium Fission (0.08% mc&sup2;)</option>
+          <option value="hydrogen">Liquid Hydrogen/LOX</option>
+        </select>
+      </div>
+    </div>
+    <div class="stats-grid" style="margin-top:16px">
+      <div class="stat-card">
+        <div class="stat-label">Total &Delta;v Required</div>
+        <div class="stat-value" id="fuel-deltav">&mdash;</div>
+        <div class="stat-sub">relativistic delta-v</div>
+      </div>
+      <div class="stat-card purple">
+        <div class="stat-label">Energy Required</div>
+        <div class="stat-value" id="fuel-energy">&mdash;</div>
+        <div class="stat-sub" id="fuel-energy-sub"></div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-label">Fuel Mass Required</div>
+        <div class="stat-value" id="fuel-mass">&mdash;</div>
+        <div class="stat-sub" id="fuel-mass-sub">includes fuel-carrying-fuel</div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-label">Fuel:Payload Ratio</div>
+        <div class="stat-value" id="fuel-ratio">&mdash;</div>
+        <div class="stat-sub">mass of fuel per kg of ship</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-wrapper">
+      <h3>Velocity Profile</h3>
+      <canvas id="chart-velocity"></canvas>
+    </div>
+    <div class="chart-wrapper">
+      <h3>Ship Time vs Earth Time</h3>
+      <canvas id="chart-time"></canvas>
+    </div>
+    <div class="chart-wrapper">
+      <h3>Lorentz Factor (&gamma;)</h3>
+      <canvas id="chart-gamma"></canvas>
+    </div>
+    <div class="chart-wrapper">
+      <h3>Distance Covered</h3>
+      <canvas id="chart-distance"></canvas>
+    </div>
+  </div>
+
+  <footer>
+    Physics: Special relativity with constant proper acceleration.
+    Accelerate &rarr; coast &rarr; decelerate. Fuel mass uses the relativistic rocket equation.
+  </footer>
+</div>
+
+<script>
+// === Constants ===
+const C = 299792458;           // speed of light m/s
+const G_ACCEL = 9.80665;       // standard gravity m/s^2
+const LY = 9.461e15;           // 1 light-year in meters
+const AU = 1.496e11;           // 1 AU in meters
+const YEAR = 365.25 * 86400;   // 1 year in seconds
+const US_ENERGY_PER_YEAR = 3.9e20;
+
+const DESTINATIONS = {
+  moon:      { name: 'Moon',             distance: 3.844e8 },
+  mars:      { name: 'Mars',             distance: 5.46e10 },
+  jupiter:   { name: 'Jupiter',          distance: 5.88e11 },
+  pluto:     { name: 'Pluto',            distance: 5.906e12 },
+  alpha:     { name: 'Alpha Centauri',   distance: 4.367 * LY },
+  trappist:  { name: 'TRAPPIST-1',       distance: 39.6 * LY },
+  center:    { name: 'Galactic Center',  distance: 26000 * LY },
+  andromeda: { name: 'Andromeda Galaxy', distance: 2.537e6 * LY },
+};
+
+// Fuel efficiency: fraction of mc^2 that is converted to usable energy
+const FUEL_TYPES = {
+  antimatter: { name: 'Antimatter',       efficiency: 1.0,     exhaust_v: C },
+  fusion:     { name: 'Deuterium Fusion', efficiency: 0.004,   exhaust_v: 0.12 * C },
+  fission:    { name: 'Uranium Fission',  efficiency: 0.0008,  exhaust_v: 0.04 * C },
+  hydrogen:   { name: 'LH2/LOX Chemical', efficiency: 1.6e-10, exhaust_v: 4500 },
+};
+
+// === Physics: 3-phase journey (accelerate, coast, decelerate) ===
+function computeJourney(distance, accelG, coastFraction) {
+  const a = accelG * G_ACCEL;
+  const N = 200; // points per phase
+
+  // Distance covered during coasting
+  const dCoast = distance * coastFraction;
+  // Distance for acceleration + deceleration (split equally)
+  const dAccel = (distance - dCoast) / 2; // each phase covers this
+
+  // Acceleration phase: constant proper acceleration a over distance dAccel
+  // x(t) = (c^2/a)(sqrt(1 + (at/c)^2) - 1), solve for t when x = dAccel
+  const adoc2 = a * dAccel / (C * C);
+  const tAccel = (C / a) * Math.sqrt((adoc2 + 1) * (adoc2 + 1) - 1);
+  const tauAccel = (C / a) * Math.asinh(a * tAccel / C);
+
+  // Velocity at end of acceleration (= coast velocity = start of decel)
+  const gammaCoast = Math.sqrt(1 + Math.pow(a * tAccel / C, 2));
+  const vCoast = a * tAccel / (C * gammaCoast); // as fraction of c
+  const vCoastAbs = vCoast * C; // m/s
+
+  // Coast phase: constant velocity vCoastAbs over distance dCoast
+  let tCoast, tauCoast;
+  if (dCoast > 0 && vCoastAbs > 0) {
+    tCoast = dCoast / vCoastAbs;
+    // Ship time during coast: tau = t / gamma
+    tauCoast = tCoast / gammaCoast;
+  } else {
+    tCoast = 0;
+    tauCoast = 0;
+  }
+
+  // Deceleration phase mirrors acceleration
+  const tDecel = tAccel;
+  const tauDecel = tauAccel;
+
+  const totalEarth = tAccel + tCoast + tDecel;
+  const totalShip = tauAccel + tauCoast + tauDecel;
+
+  // Generate data arrays
+  const earthTimes = [];
+  const shipTimes = [];
+  const velocities = [];
+  const gammas = [];
+  const distances = [];
+
+  // Phase 1: Acceleration
+  for (let i = 0; i <= N; i++) {
+    const t = (i / N) * tAccel;
+    const atoc = a * t / C;
+    const gamma = Math.sqrt(1 + atoc * atoc);
+    const v = atoc / gamma; // v/c
+    const x = (C * C / a) * (gamma - 1);
+    const tau = (C / a) * Math.asinh(atoc);
+    earthTimes.push(t);
+    shipTimes.push(tau);
+    velocities.push(v);
+    gammas.push(gamma);
+    distances.push(x);
+  }
+
+  // Phase 2: Coasting (constant velocity)
+  if (tCoast > 0) {
+    for (let i = 1; i <= N; i++) {
+      const dt = (i / N) * tCoast;
+      earthTimes.push(tAccel + dt);
+      shipTimes.push(tauAccel + dt / gammaCoast);
+      velocities.push(vCoast);
+      gammas.push(gammaCoast);
+      distances.push(dAccel + vCoastAbs * dt);
+    }
+  }
+
+  // Phase 3: Deceleration (mirror of acceleration)
+  for (let i = 1; i <= N; i++) {
+    const tMirror = (1 - i / N) * tAccel;
+    const atoc = a * tMirror / C;
+    const gamma = Math.sqrt(1 + atoc * atoc);
+    const v = atoc / gamma;
+    const xMirror = (C * C / a) * (gamma - 1);
+    const x = dAccel + dCoast + (dAccel - xMirror);
+    const tauMirror = (C / a) * Math.asinh(atoc);
+
+    earthTimes.push(tAccel + tCoast + (tAccel - tMirror));
+    shipTimes.push(tauAccel + tauCoast + (tauAccel - tauMirror));
+    velocities.push(v);
+    gammas.push(gamma);
+    distances.push(x);
+  }
+
+  const peakKE = (gammaCoast - 1) * 1000 * C * C;
+
+  return {
+    earthTimes, shipTimes, velocities, gammas, distances,
+    totalEarth, totalShip,
+    gammaMax: gammaCoast,
+    vMax: vCoast,
+    peakKE,
+    tAccel, tauAccel, tCoast, tauCoast,
+    distance, dAccel, dCoast,
+    coastFraction
+  };
+}
+
+// === Fuel calculator ===
+// Uses the relativistic rocket equation:
+//   M_fuel / M_payload = exp(deltav / v_exhaust) - 1  (for v_exhaust << c)
+// For relativistic exhaust (antimatter): use relativistic Tsiolkovsky
+//   M_total / M_payload = ((1 + v/c)/(1 - v/c))^(c / (2 * v_e))
+// But we simplify: deltav for accel+decel, then compute mass ratio
+function computeFuel(journey, shipMass, fuelTypeKey) {
+  const ft = FUEL_TYPES[fuelTypeKey];
+  const ve = ft.exhaust_v; // effective exhaust velocity
+
+  // Relativistic delta-v: for acceleration to v then deceleration from v
+  // dv_rel = c * artanh(v/c) for each phase, times 2 (accel + decel)
+  const vMax = journey.vMax; // fraction of c
+  const dvRel = 2 * C * Math.atanh(vMax); // total relativistic delta-v
+
+  // Relativistic Tsiolkovsky (photon rocket / relativistic exhaust):
+  // For each burn of delta-v_rel:
+  //   M_initial / M_final = exp(dv_rel / ve)
+  // This accounts for fuel carrying fuel.
+  const massRatio = Math.exp(dvRel / ve);
+  const fuelMass = shipMass * (massRatio - 1);
+
+  // Total energy: fuel_mass * efficiency * c^2
+  const totalEnergy = fuelMass * ft.efficiency * C * C;
+
+  return {
+    deltaV: dvRel,
+    massRatio,
+    fuelMass,
+    totalEnergy,
+    fuelType: ft
+  };
+}
+
+// === Formatting ===
+function formatTime(seconds) {
+  if (!isFinite(seconds)) return { value: '\u221e', unit: '', full: 'infinite' };
+  const abs = Math.abs(seconds);
+  if (abs < 1) return { value: (seconds * 1000).toFixed(1), unit: 'ms', full: `${(seconds * 1000).toFixed(1)} milliseconds` };
+  if (abs < 120) return { value: seconds.toFixed(1), unit: 's', full: `${seconds.toFixed(1)} seconds` };
+  if (abs < 7200) return { value: (seconds / 60).toFixed(1), unit: 'min', full: `${(seconds / 60).toFixed(1)} minutes` };
+  if (abs < 172800) return { value: (seconds / 3600).toFixed(1), unit: 'hr', full: `${(seconds / 3600).toFixed(1)} hours` };
+  if (abs < 3e7) return { value: (seconds / 86400).toFixed(1), unit: 'days', full: `${(seconds / 86400).toFixed(1)} days` };
+  const years = seconds / YEAR;
+  if (years < 1e4) return { value: years.toFixed(2), unit: 'yr', full: `${years.toFixed(2)} years` };
+  if (years < 1e6) return { value: (years / 1e3).toFixed(1), unit: 'k yr', full: `${(years / 1e3).toFixed(1)} thousand years` };
+  if (years < 1e9) return { value: (years / 1e6).toFixed(2), unit: 'M yr', full: `${(years / 1e6).toFixed(2)} million years` };
+  return { value: (years / 1e9).toFixed(2), unit: 'B yr', full: `${(years / 1e9).toFixed(2)} billion years` };
+}
+
+function formatDist(meters) {
+  if (meters < 1e6) return { value: (meters / 1e3).toFixed(1), unit: 'km' };
+  if (meters < AU * 0.1) return { value: (meters / 1e6).toFixed(1), unit: 'M km' };
+  if (meters < LY * 0.1) return { value: (meters / AU).toFixed(2), unit: 'AU' };
+  const ly = meters / LY;
+  if (ly < 1e4) return { value: ly.toFixed(2), unit: 'ly' };
+  if (ly < 1e6) return { value: (ly / 1e3).toFixed(1), unit: 'k ly' };
+  return { value: (ly / 1e6).toFixed(2), unit: 'M ly' };
+}
+
+function formatEnergy(joules) {
+  if (joules < 1e3) return { value: joules.toFixed(0), unit: 'J' };
+  if (joules < 1e6) return { value: (joules / 1e3).toFixed(1), unit: 'kJ' };
+  if (joules < 1e9) return { value: (joules / 1e6).toFixed(1), unit: 'MJ' };
+  if (joules < 1e12) return { value: (joules / 1e9).toFixed(1), unit: 'GJ' };
+  if (joules < 1e15) return { value: (joules / 1e12).toFixed(1), unit: 'TJ' };
+  if (joules < 1e18) return { value: (joules / 1e15).toFixed(1), unit: 'PJ' };
+  if (joules < 1e21) return { value: (joules / 1e18).toFixed(1), unit: 'EJ' };
+  return { value: joules.toExponential(2), unit: 'J' };
+}
+
+function formatMass(kg) {
+  if (kg < 0.001) return `${(kg * 1e6).toFixed(2)} mg`;
+  if (kg < 1) return `${(kg * 1000).toFixed(2)} g`;
+  if (kg < 1000) return `${kg.toFixed(2)} kg`;
+  if (kg < 1e6) return `${(kg / 1000).toFixed(1)} tonnes`;
+  if (kg < 1e9) return `${(kg / 1e6).toFixed(1)} M tonnes`;
+  if (kg < 1e12) return `${(kg / 1e9).toFixed(2)} B tonnes`;
+  return `${kg.toExponential(2)} kg`;
+}
+
+function formatVelocity(fracC) {
+  const ms = fracC * C;
+  if (fracC > 0.001) return `${(fracC * 100).toFixed(fracC > 0.99 ? 6 : 2)}% c`;
+  return `${(ms / 1000).toFixed(0)} km/s`;
+}
+
+function smartTimeAxis(maxSeconds) {
+  if (maxSeconds < 120) return { divisor: 1, label: 'Seconds' };
+  if (maxSeconds < 7200) return { divisor: 60, label: 'Minutes' };
+  if (maxSeconds < 172800) return { divisor: 3600, label: 'Hours' };
+  if (maxSeconds < 3e7) return { divisor: 86400, label: 'Days' };
+  return { divisor: YEAR, label: 'Years' };
+}
+
+function smartDistAxis(maxMeters) {
+  if (maxMeters < 1e9) return { divisor: 1e3, label: 'km' };
+  if (maxMeters < AU * 0.1) return { divisor: 1e9, label: 'M km' };
+  if (maxMeters < LY * 0.1) return { divisor: AU, label: 'AU' };
+  return { divisor: LY, label: 'Light-Years' };
+}
+
+// === Chart Setup ===
+const chartOptions = {
+  responsive: true,
+  maintainAspectRatio: false,
+  animation: { duration: 400 },
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      backgroundColor: 'rgba(10,10,26,0.95)',
+      titleColor: '#4fc3f7',
+      bodyColor: '#e0e0e0',
+      borderColor: 'rgba(79,195,247,0.3)',
+      borderWidth: 1,
+    }
+  },
+  scales: {
+    x: {
+      grid: { color: 'rgba(255,255,255,0.04)' },
+      ticks: { color: '#777', maxTicksLimit: 8 },
+      title: { display: true, color: '#888' }
+    },
+    y: {
+      grid: { color: 'rgba(255,255,255,0.04)' },
+      ticks: { color: '#777', maxTicksLimit: 8 },
+      title: { display: true, color: '#888' }
+    }
+  },
+  elements: {
+    point: { radius: 0 },
+    line: { borderWidth: 2 }
+  }
+};
+
+function makeChart(canvasId) {
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  return new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets: [] },
+    options: JSON.parse(JSON.stringify(chartOptions))
+  });
+}
+
+const chartVelocity = makeChart('chart-velocity');
+const chartTime = makeChart('chart-time');
+const chartGamma = makeChart('chart-gamma');
+const chartDistance = makeChart('chart-distance');
+
+// === UI Elements ===
+const destSelect = document.getElementById('destination');
+const customGroup = document.getElementById('custom-distance-group');
+const customInput = document.getElementById('custom-distance');
+const accelSlider = document.getElementById('accel-slider');
+const accelDisplay = document.getElementById('accel-display');
+const coastSlider = document.getElementById('coast-slider');
+const coastDisplay = document.getElementById('coast-display');
+const shipMassSelect = document.getElementById('ship-mass');
+const customMassGroup = document.getElementById('custom-mass-group');
+const customMassInput = document.getElementById('custom-mass');
+const fuelTypeSelect = document.getElementById('fuel-type');
+
+function sliderToG(val) {
+  return Math.pow(10, (val / 1000) * 4 - 1);
+}
+
+function getAccelG() {
+  return sliderToG(parseInt(accelSlider.value));
+}
+
+function getCoastFraction() {
+  return parseInt(coastSlider.value) / 100;
+}
+
+function getDistance() {
+  const key = destSelect.value;
+  if (key === 'custom') return parseFloat(customInput.value) * LY;
+  return DESTINATIONS[key].distance;
+}
+
+function getDestName() {
+  const key = destSelect.value;
+  if (key === 'custom') return `${customInput.value} light-years away`;
+  return DESTINATIONS[key].name;
+}
+
+function getShipMass() {
+  const key = shipMassSelect.value;
+  if (key === 'custom-mass') return parseFloat(customMassInput.value) || 100000;
+  return parseFloat(key);
+}
+
+destSelect.addEventListener('change', () => {
+  customGroup.classList.toggle('visible', destSelect.value === 'custom');
+  update();
+});
+customInput.addEventListener('input', update);
+
+accelSlider.addEventListener('input', () => {
+  const g = getAccelG();
+  accelDisplay.textContent = g < 10 ? `${g.toFixed(2)} g` : `${g.toFixed(1)} g`;
+  update();
+});
+
+coastSlider.addEventListener('input', () => {
+  coastDisplay.textContent = `${coastSlider.value}%`;
+  update();
+});
+
+shipMassSelect.addEventListener('change', () => {
+  customMassGroup.style.display = shipMassSelect.value === 'custom-mass' ? 'block' : 'none';
+  update();
+});
+customMassInput.addEventListener('input', update);
+fuelTypeSelect.addEventListener('change', update);
+
+function update() {
+  const distance = getDistance();
+  const accelG = getAccelG();
+  const coastFrac = getCoastFraction();
+
+  if (!distance || distance <= 0 || !accelG) return;
+
+  const r = computeJourney(distance, accelG, coastFrac);
+  const tUnit = smartTimeAxis(r.totalEarth);
+  const dUnit = smartDistAxis(r.distance);
+
+  const labels = r.earthTimes.map(t => (t / tUnit.divisor).toFixed(2));
+
+  // Velocity chart
+  chartVelocity.data.labels = labels;
+  chartVelocity.data.datasets = [{
+    label: 'Velocity (fraction of c)',
+    data: r.velocities,
+    borderColor: '#4fc3f7',
+    backgroundColor: 'rgba(79,195,247,0.08)',
+    fill: true
+  }];
+  chartVelocity.options.scales.x.title.text = `Earth Time (${tUnit.label})`;
+  chartVelocity.options.scales.y.title.text = 'Velocity (c)';
+  chartVelocity.options.scales.y.type = 'linear';
+  chartVelocity.update();
+
+  // Time chart
+  chartTime.data.labels = labels;
+  chartTime.data.datasets = [
+    {
+      label: 'Ship Time',
+      data: r.shipTimes.map(t => t / tUnit.divisor),
+      borderColor: '#66bb6a',
+      backgroundColor: 'rgba(102,187,106,0.08)',
+      fill: true
+    },
+    {
+      label: 'Earth Time (reference)',
+      data: r.earthTimes.map(t => t / tUnit.divisor),
+      borderColor: 'rgba(255,255,255,0.2)',
+      borderDash: [5, 5],
+      fill: false
+    }
+  ];
+  chartTime.options.scales.x.title.text = `Earth Time (${tUnit.label})`;
+  chartTime.options.scales.y.title.text = `Elapsed Time (${tUnit.label})`;
+  chartTime.options.scales.y.type = 'linear';
+  chartTime.options.plugins.legend = { display: true, labels: { color: '#888', boxWidth: 12 } };
+  chartTime.update();
+
+  // Gamma chart
+  chartGamma.data.labels = labels;
+  chartGamma.data.datasets = [{
+    label: 'Lorentz Factor (\u03b3)',
+    data: r.gammas,
+    borderColor: '#ab47bc',
+    backgroundColor: 'rgba(171,71,188,0.08)',
+    fill: true
+  }];
+  chartGamma.options.scales.x.title.text = `Earth Time (${tUnit.label})`;
+  chartGamma.options.scales.y.title.text = '\u03b3';
+  chartGamma.options.scales.y.type = r.gammaMax > 100 ? 'logarithmic' : 'linear';
+  chartGamma.update();
+
+  // Distance chart
+  chartDistance.data.labels = labels;
+  chartDistance.data.datasets = [{
+    label: `Distance (${dUnit.label})`,
+    data: r.distances.map(d => d / dUnit.divisor),
+    borderColor: '#ffa726',
+    backgroundColor: 'rgba(255,167,38,0.08)',
+    fill: true
+  }];
+  chartDistance.options.scales.x.title.text = `Earth Time (${tUnit.label})`;
+  chartDistance.options.scales.y.title.text = `Distance (${dUnit.label})`;
+  chartDistance.options.scales.y.type = 'linear';
+  chartDistance.update();
+
+  // Stats
+  if (r.vMax > 0.99) {
+    document.getElementById('stat-velocity').textContent = r.vMax.toFixed(8) + 'c';
+  } else if (r.vMax > 0.001) {
+    document.getElementById('stat-velocity').textContent = r.vMax.toFixed(4) + 'c';
+  } else {
+    document.getElementById('stat-velocity').textContent = (r.vMax * C / 1000).toFixed(0) + ' km/s';
+  }
+  const vKmh = r.vMax * C * 3.6;
+  document.getElementById('stat-velocity-sub').textContent =
+    vKmh > 1e9 ? `${(vKmh / 1e9).toFixed(1)} billion km/h` : `${(vKmh / 1e6).toFixed(0)} million km/h`;
+
+  const et = formatTime(r.totalEarth);
+  document.getElementById('stat-earth-time').textContent = `${et.value} ${et.unit}`;
+  document.getElementById('stat-earth-time-sub').textContent = 'as seen from Earth';
+
+  const st = formatTime(r.totalShip);
+  document.getElementById('stat-ship-time').textContent = `${st.value} ${st.unit}`;
+  document.getElementById('stat-ship-time-sub').textContent = 'felt by the crew';
+
+  const saved = r.totalEarth - r.totalShip;
+  const sv = formatTime(Math.abs(saved));
+  document.getElementById('stat-time-saved').textContent = `${sv.value} ${sv.unit}`;
+  document.getElementById('stat-time-saved-sub').textContent = saved < 1 ? 'negligible dilation' : 'time dilation effect';
+
+  document.getElementById('stat-gamma').textContent =
+    r.gammaMax > 100 ? r.gammaMax.toExponential(2) + '\u00d7' : r.gammaMax.toFixed(4) + '\u00d7';
+
+  const missedBirthdays = Math.floor(r.totalEarth / YEAR) - Math.floor(r.totalShip / YEAR);
+  document.getElementById('stat-birthdays').textContent =
+    missedBirthdays > 1e6 ? (missedBirthdays / 1e6).toFixed(1) + 'M' :
+    missedBirthdays > 1e3 ? (missedBirthdays / 1e3).toFixed(1) + 'k' :
+    missedBirthdays.toString();
+
+  const en = formatEnergy(r.peakKE);
+  document.getElementById('stat-energy').textContent = `${en.value} ${en.unit}`;
+  const usYears = r.peakKE / US_ENERGY_PER_YEAR;
+  document.getElementById('stat-energy-sub').textContent =
+    usYears > 1 ? `${usYears.toFixed(1)}\u00d7 US yearly energy` : `per 1000 kg at peak`;
+
+  document.getElementById('stat-fuel').textContent = formatMass(1000 * (r.gammaMax - 1));
+
+  // Fuel calculator
+  const shipMass = getShipMass();
+  const fuelKey = fuelTypeSelect.value;
+  const fuel = computeFuel(r, shipMass, fuelKey);
+
+  const dvDisplay = fuel.deltaV > 0.01 * C
+    ? `${(fuel.deltaV / C).toFixed(3)}c`
+    : `${(fuel.deltaV / 1000).toFixed(0)} km/s`;
+  document.getElementById('fuel-deltav').textContent = dvDisplay;
+
+  const fe = formatEnergy(fuel.totalEnergy);
+  document.getElementById('fuel-energy').textContent = `${fe.value} ${fe.unit}`;
+  const usEq = fuel.totalEnergy / US_ENERGY_PER_YEAR;
+  document.getElementById('fuel-energy-sub').textContent =
+    usEq > 1 ? `${usEq > 1e6 ? usEq.toExponential(1) : usEq.toFixed(1)}\u00d7 US yearly energy` : '';
+
+  if (isFinite(fuel.fuelMass) && fuel.fuelMass < 1e30) {
+    document.getElementById('fuel-mass').textContent = formatMass(fuel.fuelMass);
+    document.getElementById('fuel-mass-sub').textContent = `includes fuel-carrying-fuel`;
+  } else {
+    document.getElementById('fuel-mass').textContent = '\u221e';
+    document.getElementById('fuel-mass-sub').textContent = 'not feasible with this fuel';
+  }
+
+  if (isFinite(fuel.massRatio) && fuel.massRatio < 1e15) {
+    document.getElementById('fuel-ratio').textContent = `${fuel.massRatio.toFixed(fuel.massRatio < 100 ? 2 : 0)} : 1`;
+  } else {
+    document.getElementById('fuel-ratio').textContent = '\u221e';
+  }
+
+  // Narrative
+  const destName = getDestName();
+  const accelGVal = getAccelG();
+  const narrative = document.getElementById('narrative');
+  let text = `You board your spacecraft and set course for <strong>${destName}</strong>. `;
+  text += `The engines ignite at <strong>${accelGVal < 10 ? accelGVal.toFixed(2) : accelGVal.toFixed(1)} g</strong>`;
+  text += ` (${(accelGVal * G_ACCEL).toFixed(1)} m/s\u00b2). `;
+
+  if (r.vMax > 0.01) {
+    text += `You accelerate for <strong>${formatTime(r.tAccel).full}</strong> (Earth time), `;
+    text += `reaching a peak velocity of <em>${(r.vMax * 100).toFixed(r.vMax > 0.99 ? 6 : 2)}% the speed of light</em>. `;
+    if (coastFrac > 0) {
+      text += `You cut the engines and coast for <strong>${formatTime(r.tCoast).full}</strong>, `;
+      text += `covering ${(coastFrac * 100).toFixed(0)}% of the distance in free flight. `;
+    }
+    text += `Then you flip the ship and decelerate to a stop. `;
+  } else {
+    text += `At these speeds, relativistic effects are minimal. `;
+    if (coastFrac > 0) {
+      text += `After accelerating, you coast for ${(coastFrac * 100).toFixed(0)}% of the distance. `;
+    }
+  }
+
+  if (saved > 1) {
+    text += `When you arrive, <strong>${et.full}</strong> have passed on Earth, `;
+    text += `but your onboard clocks show only <em>${st.full}</em>. `;
+    if (missedBirthdays > 0) {
+      text += `You've effectively missed <strong>${missedBirthdays.toLocaleString()} birthday${missedBirthdays > 1 ? 's' : ''}</strong> `;
+      text += `compared to your twin on Earth. `;
+    }
+  } else {
+    text += `The journey takes <strong>${et.full}</strong> &mdash; practically the same on ship and on Earth. `;
+  }
+
+  // Fuel narrative
+  if (isFinite(fuel.fuelMass) && fuel.fuelMass < 1e30) {
+    text += `<br><br>Using <strong>${fuel.fuelType.name}</strong> propulsion, `;
+    text += `your ${formatMass(shipMass)} ship would need <em>${formatMass(fuel.fuelMass)}</em> of fuel `;
+    text += `(a ${fuel.massRatio.toFixed(fuel.massRatio < 100 ? 1 : 0)} : 1 fuel-to-payload ratio), `;
+    text += `accounting for the fuel needed to carry the fuel itself.`;
+  } else {
+    text += `<br><br>Unfortunately, <strong>${fuel.fuelType.name}</strong> propulsion cannot achieve the required delta-v `;
+    text += `&mdash; the fuel mass would be effectively infinite.`;
+  }
+
+  narrative.innerHTML = text;
+}
+
+// Initial render
+accelDisplay.textContent = `${getAccelG().toFixed(2)} g`;
+coastDisplay.textContent = `${coastSlider.value}%`;
+update();
+</script>
+</body>
+</html>
